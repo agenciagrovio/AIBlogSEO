@@ -1,0 +1,170 @@
+Crie um plugin WordPress chamado "AI Blog & SEO" com a seguinte estrutura, tecnologias e funcionalidades. Siga as melhores práticas do WordPress (WP Coding Standards, security nonces, i18n, accessibility) e configure para rodar em PHP 8.1+. Use Tailwind CSS via CDN para estilos e Chart.js CDN para gráficos. O plugin automatiza criação de posts SEO com IA, gerencia campanhas, autores fictícios, configurações globais e ajuda educativa. Abaixo, detalhes completos:
+
+---
+
+### 1. Estrutura de Arquivos
+Crie a pasta `ai-blog-seo/` com:
+- `ai-blog-seo.php`: Arquivo principal (header: Plugin Name: AI Blog & SEO, Version: 1.0, Author: Matheus Jardim, Description: Automação IA para blogs SEO). Inclui register_activation_hook, register_deactivation_hook, init hooks.
+- `readme.txt`: WP standard (description, changelog, version 1.0).
+- `uninstall.php`: Limpa DB (delete wp_options, drop custom tables).
+- `includes/`:
+  - `class-ai-blog-seo-loader.php`: Autoloader, init admin/frontend hooks.
+  - `class-ai-blog-seo-activator.php`: Cria tables (wp_ai_autores, wp_ai_logs, wp_ai_campanhas_meta), set defaults em wp_options.
+  - `class-ai-blog-seo-deactivator.php`: Pausa crons.
+  - `admin/`:
+    - `class-ai-blog-seo-admin.php`: Admin menu, enqueue scripts (Tailwind, Chart.js, custom JS).
+    - `class-ai-blog-seo-dashboard.php`: Dashboard logic (métricas, alertas).
+    - `class-ai-blog-seo-campanhas.php`: Campanhas (Todas, Config unificada).
+    - `class-ai-blog-seo-autores.php`: Autores IA logic.
+    - `class-ai-blog-seo-configs.php`: Configurações logic.
+  - `public/class-ai-blog-seo-public.php`: Frontend (ex.: shortcode posts).
+  - `ai/`:
+    - `class-openrouter-client.php`: API calls (OpenRouter, cURL/WP_HTTP).
+    - `class-ai-generator.php`: Geração conteúdo/imagens.
+- `admin/`:
+  - `css/ai-blog-seo-admin.css`: Estilos (use Tailwind classes: flex, grid, accordion).
+  - `js/ai-blog-seo-admin.js`: AJAX (estimativas, previews), gamificação pop-ups.
+  - `partials/`:
+    - `admin-dashboard.php`: Template Dashboard.
+    - `admin-campanhas.php`: Todas as Campanhas + Config unificada.
+    - `admin-autores.php`: Autores IA.
+    - `admin-configs.php`: Configurações.
+    - `admin-ajuda.php`: Ajuda.
+- `languages/ai-blog-seo.pot`: Template i18n.
+- `assets/`: Ícones badges (ex.: PNGs).
+- `vendor/`: Composer dependências (guzzlehttp/guzzle, google/apiclient, league/csv).
+- `composer.json`: Dependências (guzzlehttp/guzzle, google/apiclient, league/csv).
+
+---
+
+### 2. Tecnologias e APIs
+- **Core**: PHP 8.1+, WordPress 6.4+, JavaScript (vanilla/AJAX), Tailwind CSS CDN, Chart.js CDN.
+- **APIs**:
+  - OpenRouter: IA (GPT-4/Claude/Gemini, endpoint /api/v1/chat/completions, /api/v1/images para DALL-E).
+  - Google Sheets API: Pull dados motor inicial (OAuth).
+  - Google Trends/Custom Search: Trends/competidores.
+  - X API (v2): Hashtags/sentimento (OAuth).
+  - Google Search Console (GSC) API: ROI (cliques/CTR, OAuth).
+  - Proxies: Scraping URLs (cURL).
+  - RSS: WP native fetch_feed.
+- **Dependências**: Composer (`composer require guzzlehttp/guzzle google/apiclient league/csv`).
+
+---
+
+### 3. Telas e Sub-telas (Admin Pages)
+Crie admin pages com add_menu_page/add_submenu_page. Todas responsivas, com Tailwind (grid, flex, accordions). Use nonces para forms, AJAX para dinâmicos, i18n-ready (__()). Telas:
+
+#### Dashboard
+- **Descrição**: Visão geral com métricas (posts gerados, ROI, consumo IA, alertas).
+- **Layout**: Grid cards (2-3 colunas desktop, stack mobile); sticky header; gráficos Chart.js (ROI, consumo).
+- **Funcionalidades**: 
+  - Cards: Posts (lista rolável), Revisão (pendentes), Consumo IA (gauge), ROI GSC (gráfico linha), Alertas (warnings/erros).
+  - Botões: "Criar Campanha" (redireciona Configuração da Campanha), "Exportar Dados" (CSV).
+  - AJAX: wp_ajax_ai_get_metrics (query wp_posts, wp_ai_campanhas_meta).
+- **Gamificação**: Badge "Visão Geral" (>5 visitas).
+
+#### Campanhas > Todas as Campanhas
+- **Descrição**: Lista campanhas (tabela: Nome, Status, Keywords, Posts, Revisão, ROI).
+- **Layout**: Tabela responsiva (stack mobile, toggle detalhes); barra busca/filtros; botão "+ Nova Campanha".
+- **Funcionalidades**:
+  - Busca: AJAX (nome/keywords).
+  - Filtros: Status, ROI, Autor, Data (transients WP).
+  - Ações: Editar (Configuração da Campanha), Duplicar, Rodar (wp_schedule_single_event), Pausar, Deletar (admin-only), Export JSON.
+  - Modal: Posts gerados (título, data, thumbnail).
+- **Gamificação**: Badge "Gerente de Campanhas" (>10 ativas).
+
+#### Campanhas > Configuração da Campanha
+- **Descrição**: Tela unificada para criar/editar campanhas (essenciais abertas, avançadas accordions).
+- **Layout**: Sticky mini dashboard (métricas); mini-progress guia (novas); accordions (4 essenciais, 14 avançadas).
+- **Funcionalidades**:
+  - Essenciais (abertas em novas): Informações Básicas (Nome, Idioma, Categorias, Objetivo), Motor Inicial (Keywords, URLs, Sheets/RSS/X), Frequência/Limites, Imagens/Autor.
+  - Avançadas (fechadas): Banco de Ideias, Monitoramento, Run & Status, IA Títulos, Modelo Post, Config IA, Publicação, Imagens, Categorias, Filtros, Tradução, Ajustes, Links, Agendamento, Diversos, Compatibilidade WP.
+  - Defaults: Melhores práticas (ex.: objetivo SEO, detecção duplicados on).
+  - AJAX: wp_ajax_ai_estimate_consumo (tokens baseados em pilares/frequência).
+  - Botões: Salvar, Testar, Duplicar, Apagar, Export JSON.
+- **Gamificação**: Badge "Iniciante Rápido" (nova), "Gestor" (>5 salvos).
+
+#### Autores IA
+- **Descrição**: Cria/lista autores fictícios (influencia prompts campanhas).
+- **Layout**: Tabela (Nome, Bio, Especialidade, Tom, IA, Avatar); formulário abaixo (expansível).
+- **Funcionalidades**:
+  - Lista: Busca/filtros (nome, especialidade); ações Editar/Duplicar/Excluir (admin-only); "Autor Aleatório por Categoria".
+  - Formulário: Nome, Bio, Especialidade (tags), Tom (Professor/Storyteller/Consultor/custom), Motor IA (GPT/Claude), Avatar (gerar IA/upload).
+  - Testar: Modal amostra texto (wp_ajax_ai_test_autor).
+- **Gamificação**: Badge "Equipe Diversa" (>5 criados).
+
+#### Configurações
+- **Descrição**: Ajustes globais (APIs, idiomas, SEO, parâmetros, logs).
+- **Layout**: Accordions (APIs & Conexões, Idioma, SEO, Parâmetros, Logs Globais); sticky painel saúde.
+- **Funcionalidades**:
+  - APIs: Chaves (OpenRouter, Sheets, GSC), testar (AJAX).
+  - Idioma: Dropdown (top 6 ou WPML), auto-detecção.
+  - SEO: Toggles (noindex, nofollow, duplicados).
+  - Parâmetros: Fallbacks, cron, permissões (roles WP), gestão IA (limites tokens), import/export JSON/CSV.
+  - Logs: Tabela filtrável (data, tipo, campanha), export CSV.
+- **Gamificação**: Badge "Config Mestre" (todas ajustadas).
+
+#### Ajuda
+- **Descrição**: Educativa com guias estáticos.
+- **Layout**: Tabs (Documentação, Tutoriais, Suporte); busca interna.
+- **Funcionalidades**:
+  - Documentação: Artigos (motor, autores, GSC, permissões).
+  - Tutoriais: Embeds YouTube (criar campanha, ROI).
+  - Suporte: Formulário (wp_mail, anexa logs), link comunidade.
+- **Gamificação**: Badge "Aprendiz Visual" (>3 vídeos).
+
+---
+
+### 4. Funcionamento e Interligações
+- **Ativação**: ai-blog-seo.php: register_activation_hook cria tables (wp_ai_autores: id, nome, bio, tom, avatar_url; wp_ai_logs: id, tipo, mensagem, campanha_id; wp_ai_campanhas_meta: configs JSON); set defaults wp_options.
+- **Hooks WP**:
+  - Admin Menu: add_menu_page("AI Blog & SEO", submenus: Dashboard, Campanhas, Autores, Configs, Ajuda).
+  - Enqueue: admin_enqueue_scripts (Tailwind CDN, Chart.js, custom JS).
+  - AJAX: wp_ajax_ai_* (estimativas, previews, testar autor/API).
+  - Cron: wp_schedule_event (daily, gera posts via ai_generate_post).
+- **DB**: wp_options (ai_configs, ai_defaults); custom tables (autores, logs, campanhas meta).
+- **Interligações**:
+  - Dashboard: Query wp_posts + wp_ai_campanhas_meta para métricas.
+  - Todas Campanhas: Lista wp_ai_campanhas, redireciona Configuração.
+  - Configuração Campanha: Salva wp_ai_campanhas_meta; defaults wp_options.
+  - Autores IA: wp_ai_autores, influencia prompts via filter (ai_generate_prompt).
+  - Configurações: wp_options (api_keys, roles); logs wp_ai_logs.
+  - Ajuda: Static + wp_mail (suporte).
+- **IA Ativação** (class-ai-generator.php):
+  - Verifica chave OpenRouter (wp_options).
+  - Geração: POST /api/v1/chat/completions (prompt: "Escreva [conteúdo] como [tom]"). Imagens: POST /api/v1/images.
+  - Função: ai_generate_post() cruza pilares, build prompt, insert wp_insert_post.
+  - Fallback: Cache local se API falha (transients).
+- **Segurança**: Nonces (wp_nonce_field), sanitize inputs, capabilities (manage_options).
+
+---
+
+### 5. Boas Práticas WP
+- **Standards**: WP Coding Standards (PHPCS: squizlabs/php_codesniffer).
+- **Segurança**: esc_html, wp_verify_nonce, current_user_can.
+- **Performance**: Cache queries (WP_Object_Cache), lazy load assets.
+- **i18n**: __(), load_plugin_textdomain (languages/ai-blog-seo.pot).
+- **Accessibility**: ARIA labels (accordions, tabelas).
+- **Replit**: Git versionamento (connect GitHub), ZIP export (zip -r plugin.zip ai-blog-seo/).
+
+---
+
+### 6. Instruções para Replit
+1. Crie projeto PHP Web Server (PHP 8.1).
+2. Configure .replit: run = "php -S localhost:8000".
+3. Gere arquivos com esta estrutura (use AI Assistant).
+4. Instale Composer: composer init; composer require guzzlehttp/guzzle google/apiclient league/csv.
+5. Teste local: Preview browser (simule WP com mock ou instale WP em /wp via composer create-project wordpress/wordpress).
+6. Refine com AI: Prompt "Fix WP hook in ai-blog-seo.php" ou "Add AJAX for estimativa IA".
+7. Deploy: zip -r ai-blog-seo.zip ai-blog-seo/; upload WP admin (Plugins > Add New).
+
+---
+
+### Resultado Esperado
+O plugin deve:
+- Criar menu admin com 5 abas (Dashboard, Campanhas, Autores, Configs, Ajuda).
+- Gerar posts SEO via IA (OpenRouter), com campanhas automáticas (cron).
+- Suportar autores fictícios, métricas ROI, logs detalhados, permissões.
+- Ser exportável (ZIP/JSON), i18n-ready, seguro (nonces).
+
+Se precisar de ajustes, gere incrementalmente (ex.: "Crie admin-dashboard.php com grid Tailwind"). Teste em WP local (Local by Flywheel) após ZIP export.
