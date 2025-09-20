@@ -1,0 +1,30 @@
+{
+    "name": "matheus-jardim/ai-blog-seo",
+    "description": "WordPress plugin for AI-powered SEO blog automation",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Matheus Jardim",
+            "email": "contato@matheusjardim.com"
+        }
+    ],
+    "require": {
+        "php": ">=8.1",
+        "guzzlehttp/guzzle": "^7.8",
+        "google/apiclient": "^2.15",
+        "league/csv": "^9.8"
+    },
+    "autoload": {
+        "psr-4": {
+            "AiBlogSeo\\": "includes/"
+        }
+    },
+    "require-dev": {
+        "squizlabs/php_codesniffer": "^3.7"
+    },
+    "scripts": {
+        "phpcs": "phpcs --standard=WordPress includes/ ai-blog-seo.php",
+        "phpcbf": "phpcbf --standard=WordPress includes/ ai-blog-seo.php"
+    }
+}
