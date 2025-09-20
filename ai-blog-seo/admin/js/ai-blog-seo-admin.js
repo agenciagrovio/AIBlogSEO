@@ -60,11 +60,17 @@
                 });
         }
 
-        // Estimate consumption
+        // Estimate consumption with enhanced metrics
         function estimateConsumo() {
-                var pilares = $('#pilares').val();
-                var frequencia = $('#frequencia').val();
+                var pilares = $('#pilares').val() || 3;
+                var frequencia = $('#frequencia').val() || 'daily';
+                var modelo_ia = $('select[name="modelo_ia"]').val() || 'gpt-4';
+                var max_tokens = $('select[name="max_tokens"]').val() || 2000;
+                var gerar_imagens = $('input[name="gerar_imagens"]').is(':checked') ? 1 : 0;
 
+                // Show loading state
+                $('#estimate-consumo').prop('disabled', true).text('Calculando...');
+                
                 $.ajax({
                         url: ai_blog_seo_ajax.ajax_url,
                         type: 'POST',
@@ -72,14 +78,156 @@
                                 action: 'ai_estimate_consumo',
                                 nonce: ai_blog_seo_ajax.nonce,
                                 pilares: pilares,
-                                frequencia: frequencia
+                                frequencia: frequencia,
+                                modelo_ia: modelo_ia,
+                                max_tokens: max_tokens,
+                                gerar_imagens: gerar_imagens
                         },
                         success: function(response) {
                                 if (response.success) {
-                                        $('#estimated-tokens').text(response.data.tokens_por_dia);
+                                        updateConsumptionDisplay(response.data);
+                                } else {
+                                        alert('Erro ao calcular consumo: ' + (response.data || 'Erro desconhecido'));
                                 }
+                        },
+                        error: function() {
+                                alert('Erro de conexão ao calcular consumo.');
+                        },
+                        complete: function() {
+                                $('#estimate-consumo').prop('disabled', false).text('Recalcular');
                         }
                 });
+        }
+
+        // Update consumption display with enhanced metrics
+        function updateConsumptionDisplay(data) {
+                // Update basic token display
+                $('#estimated-tokens').text(data.tokens_por_dia);
+                
+                // Update detailed metrics if elements exist
+                if ($('#tokens-texto').length) {
+                        $('#tokens-texto').text(data.tokens_texto);
+                }
+                if ($('#tokens-imagem').length) {
+                        $('#tokens-imagem').text(data.tokens_imagem);
+                }
+                if ($('#custo-dia').length) {
+                        $('#custo-dia').text('$' + data.custo_dia);
+                }
+                if ($('#custo-mes').length) {
+                        $('#custo-mes').text('$' + data.custo_mes);
+                }
+                if ($('#posts-dia').length) {
+                        $('#posts-dia').text(data.posts_dia);
+                }
+                if ($('#posts-mes').length) {
+                        $('#posts-mes').text(data.posts_mes);
+                }
+
+                // Update consumption gauge
+                updateConsumptionGauge(data.gauge_level);
+                
+                // Update recommendations
+                updateRecommendations(data.recommendations);
+                
+                // Show comprehensive metrics panel
+                showAdvancedMetrics(data);
+        }
+
+        // Update consumption gauge visual indicator
+        function updateConsumptionGauge(level) {
+                var gaugeElement = $('#consumption-gauge');
+                if (!gaugeElement.length) return;
+
+                // Remove all level classes
+                gaugeElement.removeClass('gauge-low gauge-medium gauge-high gauge-extreme');
+                
+                // Add appropriate level class
+                gaugeElement.addClass('gauge-' + level);
+                
+                // Update gauge text and icon
+                var gaugeTexts = {
+                        'low': { text: 'Baixo Consumo', icon: '🟢', color: 'text-green-600' },
+                        'medium': { text: 'Consumo Moderado', icon: '🟡', color: 'text-yellow-600' },
+                        'high': { text: 'Alto Consumo', icon: '🟠', color: 'text-orange-600' },
+                        'extreme': { text: 'Consumo Extremo', icon: '🔴', color: 'text-red-600' }
+                };
+                
+                var gaugeInfo = gaugeTexts[level] || gaugeTexts.low;
+                gaugeElement.find('.gauge-text').text(gaugeInfo.text);
+                gaugeElement.find('.gauge-icon').text(gaugeInfo.icon);
+                gaugeElement.find('.gauge-label').removeClass('text-green-600 text-yellow-600 text-orange-600 text-red-600').addClass(gaugeInfo.color);
+        }
+
+        // Update recommendations list
+        function updateRecommendations(recommendations) {
+                var recElement = $('#consumption-recommendations');
+                if (!recElement.length || !recommendations) return;
+
+                var html = '<div class="space-y-2">';
+                recommendations.forEach(function(rec) {
+                        html += '<div class="text-sm p-2 bg-blue-50 border-l-4 border-blue-400 rounded">' + rec + '</div>';
+                });
+                html += '</div>';
+                
+                recElement.html(html);
+        }
+
+        // Show advanced metrics in a expandable panel
+        function showAdvancedMetrics(data) {
+                var container = $('#advanced-metrics-container');
+                if (!container.length) {
+                        // Create advanced metrics container if it doesn't exist
+                        var metricsHtml = `
+                                <div id="advanced-metrics-container" class="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                                        <h4 class="font-semibold text-gray-800 mb-3">📊 Métricas Detalhadas</h4>
+                                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                                                <div class="text-center">
+                                                        <div class="font-semibold text-blue-600" id="metric-tokens">${data.tokens_por_dia}</div>
+                                                        <div class="text-gray-600">Tokens/dia</div>
+                                                </div>
+                                                <div class="text-center">
+                                                        <div class="font-semibold text-green-600" id="metric-posts">${data.posts_dia}</div>
+                                                        <div class="text-gray-600">Posts/dia</div>
+                                                </div>
+                                                <div class="text-center">
+                                                        <div class="font-semibold text-purple-600" id="metric-cost-day">$${data.custo_dia}</div>
+                                                        <div class="text-gray-600">Custo/dia</div>
+                                                </div>
+                                                <div class="text-center">
+                                                        <div class="font-semibold text-orange-600" id="metric-cost-month">$${data.custo_mes}</div>
+                                                        <div class="text-gray-600">Custo/mês</div>
+                                                </div>
+                                        </div>
+                                        <div class="mt-4">
+                                                <div class="flex items-center justify-between mb-2">
+                                                        <span class="text-sm font-medium text-gray-700">Nível de Consumo:</span>
+                                                        <div id="consumption-gauge" class="flex items-center space-x-2">
+                                                                <span class="gauge-icon">🟢</span>
+                                                                <span class="gauge-label text-green-600 font-medium gauge-text">Baixo Consumo</span>
+                                                        </div>
+                                                </div>
+                                                <div id="consumption-recommendations" class="mt-3"></div>
+                                        </div>
+                                </div>
+                        `;
+                        
+                        $('#estimated-tokens').closest('.bg-blue-50').after(metricsHtml);
+                        container = $('#advanced-metrics-container');
+                } else {
+                        // Update existing metrics
+                        container.find('#metric-tokens').text(data.tokens_por_dia);
+                        container.find('#metric-posts').text(data.posts_dia);
+                        container.find('#metric-cost-day').text('$' + data.custo_dia);
+                        container.find('#metric-cost-month').text('$' + data.custo_mes);
+                }
+
+                // Update gauge and recommendations
+                updateConsumptionGauge(data.gauge_level);
+                updateRecommendations(data.recommendations);
+                
+                // Show the container with a nice animation
+                container.slideDown();
         }
 
         // Update metrics display
